@@ -1,32 +1,19 @@
-name: Build Flutter APK
+name: build
 
 on:
+  push:
+    branches: [main, master]
   workflow_dispatch:
-    inputs:
-      flutter_version:
-        description: 'Flutter version'
-        required: true
-        default: '3.47.2'
 
 jobs:
   build:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
-
-      - name: Setup Gradle Cache
-        uses: actions/cache@v5
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
-          restore-keys: |
-            ${{ runner.os }}-gradle-
+        uses: actions/checkout@v4
 
       - name: Setup Java 17
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
@@ -34,12 +21,25 @@ jobs:
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: ${{ github.event.inputs.flutter_version }}
-          cache: true
           channel: stable
+
+      - name: Generate Android project
+        run: |
+          mkdir -p /tmp/backup
+          cp -r lib /tmp/backup/lib
+          cp -r test /tmp/backup/test
+          cp pubspec.yaml /tmp/backup/pubspec.yaml
+          flutter create --org com.gameforge --project-name gameforge --platforms android .
+          rm -rf lib test
+          cp -r /tmp/backup/lib lib
+          cp -r /tmp/backup/test test
+          cp /tmp/backup/pubspec.yaml pubspec.yaml
 
       - name: Get dependencies
         run: flutter pub get
+
+      - name: Run tests
+        run: flutter test
 
       - name: Build APK
         run: flutter build apk --release
@@ -47,7 +47,5 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: app-release
+          name: gameforge-apk
           path: build/app/outputs/flutter-apk/app-release.apk
-          if-no-files-found: error
-          retention-days: 7
